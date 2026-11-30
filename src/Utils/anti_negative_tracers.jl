@@ -4,7 +4,8 @@
 
 Correct negative tracer concentrations while conserving elemental inventories by
 adding one anti-tracer per conservation group. `groups` maps group names to tracer
-stoichiometric weights, following [`ScaleNegativeTracers`](@ref).
+stoichiometric weights, following [`ScaleNegativeTracers`](@ref). Weights are
+normalised relative to the selected tracer when the modifier is constructed.
 `annihilation_tracers` selects an existing tracer in each group whose concentration
 can be reduced through annihilation with the anti-tracer.
 
@@ -111,6 +112,11 @@ function AntiNegativeTracers(groups::NamedTuple; annihilation_tracers, anti_trac
         return n
     end
 
+    # Express each group's weights in the units of its selected tracer.
+    weights = map(weights, annihilation_indices) do group, n
+        map(weight -> weight / group[n], group)
+    end
+
     return AntiNegativeTracers(tracers, weights, names, annihilation_indices)
 end
 
@@ -173,14 +179,12 @@ end
                                       weights::NTuple{G, Any}, annihilation_indices) where {M, G}
     nonnegative = ntuple(n -> max(c[n], zero(c[n])), Val(M))
     negative_parts = ntuple(n -> c[n] - nonnegative[n], Val(M))
-    anti_values = ntuple(g -> a[g] - weighted_sum(weights[g], negative_parts) /
-                                  selected(weights[g], annihilation_indices[g]), Val(G))
-
-    # Annihilate each anti-tracer value with its selected nonnegative tracer.
-    # Any remaining deficit is stored as a positive anti-tracer value.
-    combined = ntuple(g -> selected(nonnegative, annihilation_indices[g]) - anti_values[g], Val(G))
-    tracer_values = ntuple(g -> max(combined[g], zero(combined[g])), Val(G))
-    new_anti_tracers = ntuple(g -> max(-combined[g], zero(combined[g])), Val(G))
+    # The selected tracer's normalised weight is 1, so its negative part
+    # is included in the sum along with the other tracers' contributions.
+    q = ntuple(g -> selected(nonnegative, annihilation_indices[g]) - a[g] +
+                     weighted_sum(weights[g], negative_parts), Val(G))
+    tracer_values = ntuple(g -> max(q[g], zero(q[g])), Val(G))
+    new_anti_tracers = ntuple(g -> max(-q[g], zero(q[g])), Val(G))
 
     corrected = ntuple(Val(M)) do n
         nonnegative[n] + sum(ntuple(g -> ifelse(annihilation_indices[g] == n,

@@ -87,12 +87,11 @@ quantity, such as nitrogen or carbon. For each conservation group ``g``, define:
 
 - ``T_g^{\mathrm{ann}}``: the **existing tracer selected for annihilation** in
   group ``g``, such as ``N`` for nitrogen or ``DIC`` for carbon.
-- ``\alpha_g^{\mathrm{ann}} > 0``: the stoichiometric weight of that selected
-  tracer in group ``g``.
 - ``T_i``: the concentrations of the **other tracers** in the group. The index
   ``i`` runs over these tracers only; it excludes ``T_g^{\mathrm{ann}}``.
-- ``a_{gi} \geq 0``: the stoichiometric weight of each of those other tracers
-  in group ``g``.
+- ``a_{gi} \geq 0``: the stoichiometric weight of tracer ``i`` relative to
+  the selected tracer in group ``g``. The selected tracer therefore has a
+  relative weight of 1.
 - ``A_g \geq 0``: the anti-tracer value for group ``g``, expressed in the
   same units as ``T_g^{\mathrm{ann}}``.
 
@@ -102,22 +101,20 @@ only ``P`` and ``Z``. For a carbon group, we might instead choose
 ``T_{\mathrm{C}}^{\mathrm{ann}} = \mathrm{DIC}``. Tracers such as ``P`` and ``Z``
 can contribute to both groups, with different stoichiometric weights; each
 selected annihilation tracer must belong exclusively to its group. The
-selection is configured using `annihilation_tracers`.
+selection is configured using `annihilation_tracers`. The modifier normalises
+supplied stoichiometric weights to the selected tracer when constructed.
 
 First, subtract the anti-tracer value from the selected tracer and account
 for the negative contributions of the other tracers:
 
 ```math
-q_g = T_g^{\mathrm{ann}} - A_g +
-      \sum_i \frac{a_{gi}}{\alpha_g^{\mathrm{ann}}}\min(T_i, 0).
+q_g = T_g^{\mathrm{ann}} - A_g + \sum_i a_{gi}\min(T_i, 0).
 ```
 
 The sum includes only the other tracers, because the selected tracer is
 already included as ``T_g^{\mathrm{ann}}``. Each ``\min(T_i, 0)`` contributes
-only if that tracer is negative. The ratio
-``a_{gi} / \alpha_g^{\mathrm{ann}}`` converts its contribution into the
-units of the tracer selected for annihilation, which are also the units of
-``A_g``.
+only if that tracer is negative. The relative weights ``a_{gi}`` convert these
+contributions into the units of the selected tracer and ``A_g``.
 
 The corrected values are
 
@@ -135,18 +132,19 @@ anti-tracer is fully annihilated; otherwise, the remaining deficit
 is retained as a positive ``\widetilde{A}_g``.
 
 For each group, the correction conserves its weighted inventory within each
-grid cell. The stoichiometric weight ``\alpha_g^{\mathrm{ann}}`` multiplies
-both the selected tracer and the anti-tracer because they share the same units;
-the anti-tracer is subtracted because its value represents a deficit:
+grid cell. Because the weights are relative to the selected tracer, the
+anti-tracer is subtracted directly to account for its deficit:
 
 ```math
 \begin{aligned}
-&\alpha_g^{\mathrm{ann}}(T_g^{\mathrm{ann}} - A_g) +
- \sum_i a_{gi}T_i \\
-&\qquad = \alpha_g^{\mathrm{ann}}(\widetilde{T}_g^{\mathrm{ann}} - \widetilde{A}_g) +
- \sum_i a_{gi}\widetilde{T}_i.
+&T_g^{\mathrm{ann}} - A_g + \sum_i a_{gi}T_i \\
+&\qquad = \widetilde{T}_g^{\mathrm{ann}} - \widetilde{A}_g
++ \sum_i a_{gi}\widetilde{T}_i.
 \end{aligned}
 ```
+
+Multiplying this equality by the selected tracer's original stoichiometric
+weight gives conservation in elemental units.
 
 The anti-tracers are ordinary Oceananigans tracers with zero biological
 tendencies. Oceananigans handles their transport and boundary conditions.

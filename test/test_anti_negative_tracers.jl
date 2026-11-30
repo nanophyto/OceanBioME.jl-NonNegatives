@@ -15,14 +15,18 @@ using Adapt: adapt
         @test sum((FT(0.25), FT(-1))) ≈ sum(corrected) - anti_tracers[1]
         @test anti_negative_values(corrected, anti_tracers, weights, (1,)) == (corrected, anti_tracers)
 
-        # Anti-tracer values use the selected tracer's units, even for a non-unit weight.
-        weights = ((FT(2), FT(3)),)
+        # Non-unit weights are normalised when the modifier is constructed.
+        raw = (FT(2), FT(3))
+        modifier = AntiNegativeTracers((nitrogen = (N = raw[1], P = raw[2]),);
+                                       annihilation_tracers = (nitrogen = :N,))
+        weights = modifier.scalefactors
+        @test weights == ((one(FT), FT(1.5)),)
         c, a = (FT(0.5), FT(-0.5)), (FT(0.1),)
         corrected, anti_tracers = anti_negative_values(c, a, weights, (1,))
         @test corrected == (zero(FT), zero(FT))
         @test anti_tracers[1] ≈ FT(0.35)
-        @test isapprox(sum(weights[1] .* c) - weights[1][1] * a[1],
-                       sum(weights[1] .* corrected) - weights[1][1] * anti_tracers[1])
+        @test isapprox(sum(raw .* c) - raw[1] * a[1],
+                       sum(raw .* corrected) - raw[1] * anti_tracers[1])
         @test anti_negative_values(corrected, anti_tracers, weights, (1,)) == (corrected, anti_tracers)
 
         corrected, anti_tracers = anti_negative_values((one(FT), FT(-0.5)), a, weights, (1,))
@@ -185,8 +189,8 @@ end
     for g in eachindex(anti_values)
         weights = pisces_modifier.scalefactors[g]
         inventory(values) = sum(w * v for (w, v) in zip(weights, values))
-        alpha = weights[pisces_modifier.annihilation_indices[g]]
-        @test inventory(corrected) - alpha * anti_values[g] ≈ inventory(c) - alpha * a[g]
+        @test weights[pisces_modifier.annihilation_indices[g]] == 1
+        @test inventory(corrected) - anti_values[g] ≈ inventory(c) - a[g]
     end
 end
 
